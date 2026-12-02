@@ -1,0 +1,33 @@
+# h0-sql extensions: DROP TABLE, DELETE, UPDATE, .tables, Table/CSV/JSON output, and .h0sql persistence.
+# Formatter ctx (32 B): 0:buf_ptr, 8:buf_cap, 16:buf_used, 24:fmt_mode (0=table, 1=csv, 2=json).
+
+# Append binary result bytes from std/sql-query.h0 into formatter ctx buffer.
+2-sql_send'a"b c\B8b16 d+cZa e\B8b8 ?Gde( f\i<e4096	4096e W<fd fSf1 g:m0	f ?!g.1 h\B8b0 ?c( i\!hc j\!gf Y:b2	ij ) ?e Y:m1	he \Q8b0g \Q8b8f ) g\!+\B8b0cZa Y:b2	ag \Q8b16d 0
+
+# Format IEEE-754 f64 bits b into buffer a (64B), returning length.
+2-sql_f64_fmt"a cTb63 d&b	9223372036854775807 ?Gd	9218868437227405312( ?D&d	4503599627370495	0( Y:b2	\b"NaN"a .3 ) e0 ?c( Xa0	45 e1 ) Kae	1 Y:b2	\b"Inf"g .+e3 ) e0 ?Acd( Xa0	45 e1 ) f\FUd g\Fuf ?A\F=dg<f	9007199254740992( h0 Kae	1 h:fn	jf .+eh ) h0 Kae	1 h:fn	jf +eh Xae	46 +e1 i\F-dg j\FU\F+\F*i\Fd10000000000.0\Fd0.5 ?Gj	10000000000 j9999999999 k0 lM16 m0 W<m10( n%j10 Xl-9m+n48 j/j10 +m1 ) k10 WA>k1EBl-k1	48 -k1 @k( Xa+enBln ) +ek
+
+# Emit JSON-escaped string a.
+1-sql_emit_json_str'a Y:wr	\b"\"" @Za( cBab ?Ec34( Y:wr	\b"\\\"" ` ) ?Ec92( Y:wr	\b"\\\\" ` ) ?Ec10( Y:wr	\b"\\n" ` ) ?Ec13( Y:wr	\b"\\r" ` ) ?Ec9( Y:wr	\b"\\t" ` ) Y:wr	Vab+b1 ) Y:wr	\b"\"" 0
+
+# Emit CSV cell a (quotes if contains comma, quote, CR, or LF).
+1-sql_emit_csv_str'a b0 @Za( dBac ?OOOEd44Ed34Ed10Ed13 b1 ) ?!b( Y:wr	a .0 ) Y:wr	\b"\"" @Za( dBac ?Ed34( Y:wr	\b"\"\"" ` ) Y:wr	Vac+c1 ) Y:wr	\b"\"" 0
+
+# Render buffered binary result in ctx a to stdout in mode (0=table, 1=csv, 2=json).
+1-sql_render_out"a b\B8a16 ?<b9.0 c\!\B8a0b ?DBc0	1.0 d\B4c1 e\B4c5 f\B8a24 g9 ?Ef2 Y:wr	\b"[" h0 W<he( ?A>h0Ef2 Y:wr	\b"," ?Ef2 Y:wr	\b"[" i0 W<id( ?i( ?Ef0 Y:wr	\b" | " ?Ef1 Y:wr	\b"," ?Ef2 Y:wr	\b"," ) ?Ggb' jBcg +g1 ?!j( ?Ef0 Y:wr	\b"NULL" ?Ef2 Y:wr	\b"null" ) ?Ej1( k\B8cg +g8 lM24 m:sql_int_text	lk Y:wr	Vl0m ) ?Ej2( k\B8cg +g8 lM64 m:sql_f64_fmt	lk Y:wr	Vl0m ) ?Ej3( k\B4cg +g4 lg +gk ?Ef0 Y:wr	Vcl+lk ?Ef1 Y:sql_emit_csv_str	Vcl+lk ?Ef2 Y:sql_emit_json_str	Vcl+lk ) +i1 ) ?Ef2 Y:wr	\b"]" ?!Ef2 Y:wr	\b"\n" +h1 ) ?Ef2 Y:wr	\b"]\n" Y:fl \Q8a16	0 0
+
+# DROP TABLE [IF EXISTS] name
+3-sql_drop'ab"c ?!:sql_word	ab24\b"table".2 d48 e0 ?:sql_word	abd\b"if"( +d24 ?!:sql_word	abd\b"exists".2 e1 +d24 ) ?D\B8bd1.2 f\B8b+d8 g\B8b+d16 ?!:sql_end	b+d24.2 hVaf+fg i\B8c0 j0 Wi( k\!i64 l\!\B8k16\B8k8 ?:sql_ident_equal	lh( m\B8k0 ?j( n\!j64 \Q8n0m ) ?!j \Q8c0m n\B8k32 o\B8k40 ?o Y:m1	no .0 ) ji i\B8k0 ) ?e.0 2
+
+# DELETE FROM table [WHERE expr]
+3-sql_delete'ab"c ?!:sql_word	ab24\b"from".2 ?D\B8b48	1.2 d\B8b56 e\B8b64 f:sql_table	cVad+de ?!f.2 g72 h0 iM128 \Q8i0f \Q8i8	0 ?:sql_word	abg\b"where"( +g24 j:sql_source_columns	f k++*Zb5ZaSj5 l:sql_workspace	c56k ?!l.수 \Q8i24l \Q8i40k \Q8i16g h:sql_expr	abi1 ?!h.2 g\B8i16 ) ?!:sql_end	bg.2 j\!f64 k\B8j32 l\B8j48 m*\B8j24	24 ?!h( \Q8j48	0 .0 ) n0 o0 W<nl( p+kn qM24 Y:sql_eval	hp0q r:sql_truth	q ?Dr1( ?Dno( s\!+knm t\!+kom Y:b2	st ) +om ) +nm ) \Q8j48o 0
+
+# UPDATE table SET col = literal [, ...] [WHERE expr]
+3-sql_update'ab"c ?D\B8b24	1.2 d\B8b32 e\B8b40 f:sql_table	cVad+de ?!f.2 ?!:sql_word	ab48\b"set".2 g72 h:m0	512 ?!h.수 i0 W1( ?D\B8bg1( Y:m1	h512 .2 ) j\B8b+g8 k\B8b+g16 l:sql_column	Vaj+jkf ?El수( Y:m1	h512 .2 ) +g24 ?D\B8bg61( Y:m1	h512 .2 ) +g24 ?Gi16( Y:m1	h512 .2 ) mM24 n:sql_literal	abgm ?En수( Y:m1	h512 .2 ) o\!+h*i32	32 \Q8o0l p\!+h+8*i32	24 Y:b2	mp +i1 gn ?D\B8bg44' +g24 ) ?!i( Y:m1	h512 .2 ) j0 kM128 \Q8k0f \Q8k8	0 ?:sql_word	abg\b"where"( +g24 l:sql_source_columns	f m++*Zb5ZaSl5 n:sql_workspace	c56m ?!n( Y:m1	h512 .수 ) \Q8k24n \Q8k40m \Q8k16g j:sql_expr	abk1 ?!j( Y:m1	h512 .2 ) g\B8k16 ) ?!:sql_end	bg( Y:m1	h512 .2 ) l\!f64 m\B8l32 n\B8l48 o*\B8l24	24 p\!f+64o q0 W<qn( r+mq s1 ?j( tM24 Y:sql_eval	jr0t sE:sql_truth	t1 ) ?s( @i( u*t32 v\!+hu32 w\B8v0 x*w24 yM24 z\!+h+u8	24 Y:b2	zy $26:sql_cell	acy\B8p+x80 ?$26( Y:m1	h512 .수 ) $27\!+rx24 Y:b2	y$27 ) ) +qo ) Y:m1	h512 0
+
+# .tables meta command: print table names and row counts
+1-sql_meta_tables'a b\B8a0 Wb( c\!b64 d\!\B8c16\B8c8 e/\B8c48*\B8c24	24 Y:wr	d Y:wr	\b" (" fM24 g:fn	fe Y:wr	Vf0g Y:wr	\b" rows)\n" b\B8c0 ) Y:fl 0
+
+# Extended dispatcher: SELECT, CREATE, INSERT, UPDATE, DELETE, DROP
+# Returns: 0=ok, 1=select_ok (caller renders), 2=syntax/semantic error, 3=mutated_ok (caller logs to journal)
+4-sql_dispatch_ext'ab"cd ?:sql_word	ab0\b"select"( e:sql_select	abcd ?Ee2.2 ?e.수 .1 ) ?:sql_word	ab0\b"create"( e:sql_create	abc ?e.e .3 ) ?:sql_word	ab0\b"insert"( e:sql_insert	abc ?e.e .3 ) ?:sql_word	ab0\b"update"( e:sql_update	abc ?e.e .3 ) ?:sql_word	ab0\b"delete"( e:sql_delete	abc ?e.e .3 ) ?:sql_word	ab0\b"drop"( e:sql_drop	abc ?e.e .3 ) 2

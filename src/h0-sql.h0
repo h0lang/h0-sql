@@ -1,0 +1,27 @@
+>+1345gq
+# Append std/sql-lexer.h0, std/sql-storage.h0, std/sql-insert.h0,
+# std/sql-select.h0, std/sql-expr.h0, std/sql-eval.h0 and std/sql-query.h0.
+# Also pass --with src/sql-ext.h0.
+# Usage: h0-sql [--db FILE] [--json|--csv|--table] [-c "SQL" | SCRIPT.sql]
+
+0 aM104 bM32 cM256 d0 eM256 f0 gM4096 h0 i1 W<i32( jM256 k:a4	ij ?OEk-수	1Ek수' ?:sql_eq	Vj0k\b"--json"( \Q8b24	2 +i1 ` ) ?:sql_eq	Vj0k\b"--csv"( \Q8b24	1 +i1 ` ) ?:sql_eq	Vj0k\b"--table"( \Q8b24	0 +i1 ` ) ?O:sql_eq	Vj0k\b"--db":sql_eq	Vj0k\b"-d"( +i1 k:a4	ic ?O!kOGk-수	1	0.2 dk +i1 ` ) ?:sql_eq	Vj0k\b"-c"( +i1 k:a4	ig ?O!kOGk-수	1	0.2 hk +i1 ` ) ?!f( Y:b2	Vj0ke fk +i1 ` ) .2 ) j0 ?d( j:sql_open_db	Vc0dab ) k0 ?h( k:sql_run_script	Vg0habj0 ) ?A!hf( l:sql_read_file	Ve0f ?!l( Y:sql_close_all	abj .2 ) m\!l16 n\B8m0 o\B8m8 p\!no k:sql_run_script	pabj0 Y:m1	n+o1 Y:m1	l16 ) ?A!h!f( k:sql_run_stdin	abj ) Y:sql_close_all	abj !!k
+
+2-sql_eq'ab ?DZaZb.0 :pb	ab
+
+# Clean up DB, formatter buffer, and journal fd.
+3-sql_close_all"ab d\B8b8 ?d Y:m1	\B8b0d ?c Y:디	-c1 :sql_close	a
+
+# Replay existing journal file a into DB b, then reopen for append; returns fd+1 or 0.
+3-sql_open_db'a"bc d:결	a0 e0 f0 ?Dd수( g:옮	d0	2 ?A>g0<g67108864( Y:옮	d0	0 h:m0	g ?h( i\!hg j:f0	di ?Ejg( Y:sql_run_script	ibc0	1 eh fg ) ?!Ejg Y:m1	hg ) ) Y:디	d ) d:결	a1 ?Dd수( ?Aef( g\!ef Y:f1	dg Y:m1	ef ) .+d1 ) ?Aef Y:m1	ef 0
+
+# Read entire file a into {ptr, len} header (same pattern as h0-md).
+1-sql_read_file'a b:결	a0 ?Eb수.0 c:옮	b0	2 ?OEc수>c67108864( Y:디	b .0 ) d:옮	b0	0 ?d( Y:디	b .0 ) e:m0	+c1 ?!e( Y:디	b .0 ) f0 W<fc( g-cf ?>g1048576 g1048576 h\!+efg i:닷	bh ?O!i>ig( Y:디	b Y:m1	e+c1 .0 ) +fi ) Y:디	b j:m0	16 ?!j( Y:m1	e+c1 .0 ) k\!j16 \Q8k0e \Q8k8c j
+
+# Read all of stdin into a growing m0 buffer and run as SQL script.
+3-sql_run_stdin"ab d65536 e:m0	d ?!e.1 f0 W1( g\!+ef-df h:rd	g ?OEh수>h-df( Y:m1	ed .1 ) +fh ?<h-df' ?Gd67108864( Y:m1	ed .1 ) iSd1 j:m0	i ?!j( Y:m1	ed .1 ) k\!ef l\!ji Y:b2	kl Y:m1	ed ej di ) g\!ef h:sql_run_script	gabc0 Y:m1	ed h
+
+# Split SQL script a on ';' (respecting '...' strings and -- comments) and execute each statement.
+5-sql_run_script'a"bc f0 g0 h0 i0 W<fZa( jBaf ?h( ?Ej39( ?A<+f1ZaEBa+f1	39( +f2 ` ) h0 ) +f1 ` ) ?i( ?Ej10 i0 +f1 ` ) ?Ej39( h1 +f1 ` ) ?AAEj45<+f1ZaEBa+f1	45( i1 +f2 ` ) ?Ej59( k:sql_exec_stmt	Vagfbcde ?k.k g+f1 +f1 ` ) +f1 ) ?<gZa( k:sql_exec_stmt	VagZabcde ?k.k ) 0
+
+# Trim whitespace/comments and execute a single SQL statement a.
+5-sql_exec_stmt'a"bc f0 gZa W<fg( hBaf ?OEh32L-h9	4( +f1 ` ) ?AAEh45<+f1gEBa+f1	45( +f2 WA<fgDBaf10 +f1 ` ) ' ) W>gf( hBa-g1 ?OEh32L-h9	4( -g1 ` ) ' ) ?Gfg.0 hVafg ?:sql_eq	h\b".tables"( ?!e Y:sql_meta_tables	b .0 ) i*+Zh1	24 j:sql_workspace	b40i ?!j.1 k\!ji l:sql_tokens	hk ?El수( Y:wr	\b"SQL syntax error\n" Y:fl .1 ) \Q8c16	0 m:sql_dispatch_ext	hVk0+l24bc ?Em1( ?!e Y:sql_render_out	c .0 ) ?Em3( ?Ad!e( Y:f1	-d1h Y:f1	-d1\b";\n" ) .0 ) ?Em0.0 Y:wr	\b"SQL error\n" Y:fl 1

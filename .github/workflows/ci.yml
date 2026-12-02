@@ -1,0 +1,100 @@
+name: h0-sql CI
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  linux-x64:
+    name: Linux x64 (Build + SQL & sqlite3 Equivalence Suite)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: h0lang/h0
+          ref: 532314afaf7bdde7a56d25a7ceaa56f136621411
+          path: _h0
+          persist-credentials: false
+      - name: Build static Linux x64 SQL engine
+        run: |
+          chmod +x _h0/h0 _h0/bootstrap/seed/h0-linux-x64
+          _h0/h0 build "$PWD/src/h0-sql.h0" --with "$PWD/src/sql-ext.h0" -o h0-sql
+          ls -lh h0-sql
+      - name: Run SQL & sqlite3 equivalence tests
+        run: python3 -B tests/test-sql.py ./h0-sql
+      - uses: actions/upload-artifact@v4
+        with:
+          name: h0-sql-linux-x64
+          path: h0-sql
+
+  windows-x64:
+    name: Windows x64 (Build + SQL & sqlite3 Equivalence Suite)
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: h0lang/h0
+          ref: 532314afaf7bdde7a56d25a7ceaa56f136621411
+          path: _h0
+          persist-credentials: false
+      - name: Build standalone Windows PE SQL engine
+        shell: cmd
+        run: _h0\h0.cmd build "%CD%\src\h0-sql.h0" --with "%CD%\src\sql-ext.h0" -o h0-sql.exe
+      - name: Run SQL & sqlite3 equivalence tests
+        shell: pwsh
+        run: |
+          python -B tests/test-sql.py .\h0-sql.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Write-Host "Windows h0-sql.exe PASSED ($((Get-Item h0-sql.exe).Length) bytes)"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: h0-sql-windows-x64
+          path: h0-sql.exe
+
+  release:
+    name: Publish Prebuilt Binaries (Linux x64 + Windows x64)
+    needs: [linux-x64, windows-x64]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: h0-sql-linux-x64
+          path: dist/linux
+      - uses: actions/download-artifact@v4
+        with:
+          name: h0-sql-windows-x64
+          path: dist/win
+      - name: Prepare release assets & SHA-256 checksums
+        run: |
+          mkdir -p release
+          cp dist/linux/h0-sql release/h0-sql-linux-x64
+          chmod +x release/h0-sql-linux-x64
+          cp dist/win/h0-sql.exe release/h0-sql-windows-x64.exe
+          (cd release && sha256sum h0-sql-linux-x64 h0-sql-windows-x64.exe > SHA256SUMS.txt)
+          cat release/SHA256SUMS.txt
+      - uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            release/h0-sql-linux-x64
+            release/h0-sql-windows-x64.exe
+            release/SHA256SUMS.txt
