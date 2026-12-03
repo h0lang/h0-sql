@@ -130,6 +130,110 @@ def main():
     rc_err, _, _ = run_sql("SELECTT FROMM;")
     check("Syntax error non-zero", rc_err != 0, rc_err)
 
+    # 10. SELECT DISTINCT + ORDER BY + LIMIT / OFFSET vs sqlite3
+    q6 = """
+    CREATE TABLE tags (id INT, grp TEXT, val INT);
+    INSERT INTO tags VALUES (1, 'b', 20), (2, 'a', 10), (3, 'b', 20), (4, 'c', 30), (5, 'a', 10), (6, NULL, 0), (7, NULL, 0);
+    SELECT DISTINCT grp, val FROM tags ORDER BY val ASC LIMIT 3 OFFSET 1;
+    """
+    rc, out6, _ = run_sql(q6, "--json", via_stdin=True)
+    check("DISTINCT+LIMIT+OFFSET rc", rc == 0, (rc, out6))
+    rows6 = json.loads(out6)
+    con6 = sqlite3.connect(":memory:")
+    con6.executescript("""
+        CREATE TABLE tags (id INT, grp TEXT, val INT);
+        INSERT INTO tags VALUES (1, 'b', 20), (2, 'a', 10), (3, 'b', 20), (4, 'c', 30), (5, 'a', 10), (6, NULL, 0), (7, NULL, 0);
+    """)
+    sq6 = [list(r) for r in con6.execute("SELECT DISTINCT grp, val FROM tags ORDER BY val ASC LIMIT 3 OFFSET 1")]
+    check("DISTINCT+LIMIT+OFFSET vs sqlite3", rows6 == sq6, (rows6, sq6))
+
+    # Edge cases: LIMIT 0 and OFFSET past end
+    rc, out_lim0, _ = run_sql("CREATE TABLE x (a INT); INSERT INTO x VALUES (1), (2); SELECT a FROM x LIMIT 0;", "--json", via_stdin=True)
+    check("LIMIT 0 empty", rc == 0 and json.loads(out_lim0) == [], (rc, out_lim0))
+    rc, out_off, _ = run_sql("CREATE TABLE x (a INT); INSERT INTO x VALUES (1), (2); SELECT a FROM x LIMIT 5 OFFSET 10;", "--json", via_stdin=True)
+    check("OFFSET >= nrows empty", rc == 0 and json.loads(out_off) == [], (rc, out_off))
+
+    # 11. Ungrouped aggregates (COUNT(*), COUNT(col), SUM, AVG, MIN, MAX) vs sqlite3
+    q7 = """
+    CREATE TABLE sales (id INT, dept TEXT, amount INT, bonus REAL);
+    INSERT INTO sales VALUES (1, 'eng', 100, 10.5), (2, 'eng', 200, NULL), (3, 'ops', 150, 5.5), (4, 'ops', NULL, 4.0);
+    SELECT COUNT(*), COUNT(amount), SUM(amount), AVG(amount), MIN(amount), MAX(amount), SUM(bonus) FROM sales;
+    """
+    rc, out7, _ = run_sql(q7, "--json", via_stdin=True)
+    check("Ungrouped aggregates rc", rc == 0, (rc, out7))
+    rows7 = json.loads(out7)
+    con7 = sqlite3.connect(":memory:")
+    con7.executescript("""
+        CREATE TABLE sales (id INT, dept TEXT, amount INT, bonus REAL);
+        INSERT INTO sales VALUES (1, 'eng', 100, 10.5), (2, 'eng', 200, NULL), (3, 'ops', 150, 5.5), (4, 'ops', NULL, 4.0);
+    """)
+    sq7 = [list(r) for r in con7.execute("SELECT COUNT(*), COUNT(amount), SUM(amount), AVG(amount), MIN(amount), MAX(amount), SUM(bonus) FROM sales")]
+    check("Ungrouped aggregates vs sqlite3", rows7 == sq7, (rows7, sq7))
+
+    # Empty-set ungrouped aggregate (matches sqlite3: COUNT(*)=0, SUM/AVG/MIN/MAX=NULL)
+    q7e = """
+    CREATE TABLE sales (id INT, amount INT);
+    SELECT COUNT(*), COUNT(amount), SUM(amount), AVG(amount), MIN(amount), MAX(amount) FROM sales;
+    """
+    rc, out7e, _ = run_sql(q7e, "--json", via_stdin=True)
+    check("Empty aggregate rc", rc == 0, (rc, out7e))
+    check("Empty aggregate values", json.loads(out7e) == [[0, 0, None, None, None, None]], out7e)
+
+    # 12. GROUP BY + WHERE + AS alias + ORDER BY alias DESC + LIMIT vs sqlite3
+    q8 = """
+    CREATE TABLE emp (id INT, dept TEXT, salary INT);
+    INSERT INTO emp VALUES
+      (1, 'eng', 120), (2, 'ai', 180), (3, 'eng', 140),
+      (4, 'ops', 90), (5, 'ai', 220), (6, 'eng', 100), (7, 'ops', 110);
+    SELECT dept, COUNT(*) AS cnt, SUM(salary) AS total, AVG(salary), MIN(salary), MAX(salary)
+    FROM emp
+    WHERE salary >= 100
+    GROUP BY dept
+    ORDER BY total DESC
+    LIMIT 2;
+    """
+    rc, out8, _ = run_sql(q8, "--json", via_stdin=True)
+    check("GROUP BY + WHERE + ORDER BY alias + LIMIT rc", rc == 0, (rc, out8))
+    rows8 = json.loads(out8)
+    con8 = sqlite3.connect(":memory:")
+    con8.executescript("""
+        CREATE TABLE emp (id INT, dept TEXT, salary INT);
+        INSERT INTO emp VALUES
+          (1, 'eng', 120), (2, 'ai', 180), (3, 'eng', 140),
+          (4, 'ops', 90), (5, 'ai', 220), (6, 'eng', 100), (7, 'ops', 110);
+    """)
+    sq8 = [list(r) for r in con8.execute(
+        "SELECT dept, COUNT(*) AS cnt, SUM(salary) AS total, AVG(salary), MIN(salary), MAX(salary) "
+        "FROM emp WHERE salary >= 100 GROUP BY dept ORDER BY total DESC LIMIT 2"
+    )]
+    check("GROUP BY + WHERE + ORDER BY alias + LIMIT vs sqlite3", rows8 == sq8, (rows8, sq8))
+
+    # GROUP BY with ORDER BY 1-based ordinal ASC
+    q8b = """
+    CREATE TABLE emp (id INT, dept TEXT, salary INT);
+    INSERT INTO emp VALUES (1, 'ops', 100), (2, 'ai', 200), (3, 'eng', 150);
+    SELECT dept, SUM(salary) FROM emp GROUP BY dept ORDER BY 1 ASC;
+    """
+    rc, out8b, _ = run_sql(q8b, "--json", via_stdin=True)
+    check("GROUP BY ORDER BY ordinal", rc == 0 and json.loads(out8b) == [["ai", 200], ["eng", 150], ["ops", 100]], (rc, out8b))
+
+    # 13. CREATE TABLE IF NOT EXISTS + .schema
+    q9 = """
+    CREATE TABLE IF NOT EXISTS accounts (id INT, owner TEXT, balance REAL);
+    CREATE TABLE IF NOT EXISTS accounts (id INT, owner TEXT, balance REAL);
+    INSERT INTO accounts VALUES (1, 'Kim', 50.5);
+    .schema;
+    """
+    rc, out9, _ = run_sql(q9, via_stdin=True)
+    check("IF NOT EXISTS + .schema rc", rc == 0, (rc, out9))
+    check(".schema output", "CREATE TABLE accounts (id INT, owner TEXT, balance REAL);" in out9, out9)
+
+    # 14. Negative validation on LIMIT / GROUP BY / ORDER BY
+    rc_bad1, _, _ = run_sql("CREATE TABLE t (a INT); SELECT a FROM t LIMIT nope;", via_stdin=True)
+    check("Invalid LIMIT rejected", rc_bad1 != 0, rc_bad1)
+    rc_bad2, _, _ = run_sql("CREATE TABLE t (a INT); SELECT a, COUNT(*) FROM t GROUP BY missing;", via_stdin=True)
+    check("Invalid GROUP BY col rejected", rc_bad2 != 0, rc_bad2)
+
     print(f"ALL {passed} NATIVE H0-SQL TESTS PASSED (including sqlite3 equivalence & disk persistence)!")
 
 
