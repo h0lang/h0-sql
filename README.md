@@ -1,6 +1,6 @@
 # h0-sql
 
-**A ~112 KB zero-dependency native relational SQL database engine & CLI written in pure [H0](https://github.com/h0lang/h0) — `CREATE TABLE`, `INSERT`, `SELECT`, `INNER JOIN`, `WHERE`, `ORDER BY`, `UPDATE`, `DELETE`, `DROP TABLE`, JSON/CSV/Table output, and `.h0sql` disk persistence in a single static binary.**
+**A ~135 KB zero-dependency native relational SQL database engine & CLI written in pure [H0](https://github.com/h0lang/h0) — `CREATE TABLE [IF NOT EXISTS]`, `INSERT`, `SELECT [DISTINCT]`, `INNER JOIN`, `WHERE`, `GROUP BY` + `COUNT`/`SUM`/`AVG`/`MIN`/`MAX`, `ORDER BY`, `LIMIT`/`OFFSET`, `UPDATE`, `DELETE`, `DROP TABLE`, `.tables`/`.schema`, JSON/CSV/Table output, and `.h0sql` disk persistence in a single static binary.**
 
 [![h0-sql CI](https://github.com/h0lang/h0-sql/actions/workflows/ci.yml/badge.svg)](https://github.com/h0lang/h0-sql/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/h0lang/h0-sql?label=release)](https://github.com/h0lang/h0-sql/releases/latest)
@@ -15,10 +15,11 @@
 
 ## Supported SQL & CLI Features
 
-- **DDL**: `CREATE TABLE name (col TYPE, ...)` (`INT`/`INTEGER`, `REAL`/`FLOAT`/`DOUBLE`, `TEXT`/`VARCHAR`/`CHAR`, `BLOB`, `NULL`), `DROP TABLE [IF EXISTS] name`
+- **DDL**: `CREATE TABLE [IF NOT EXISTS] name (col TYPE, ...)` (`INT`/`INTEGER`, `REAL`/`FLOAT`/`DOUBLE`, `TEXT`/`VARCHAR`/`CHAR`, `BLOB`, `NULL`), `DROP TABLE [IF EXISTS] name`
 - **DML**: `INSERT INTO name [(cols)] VALUES (...), (...)`, `UPDATE name SET col = val [, ...] [WHERE expr]`, `DELETE FROM name [WHERE expr]`
-- **Queries**: `SELECT expr, ... FROM tbl [INNER JOIN tbl2 ON cond] [WHERE cond] [ORDER BY expr [ASC|DESC], ...]` with arithmetic (`+`, `-`, `*`, `/`), comparisons, `AND`/`OR`/`NOT`, `IS NULL`/`IS NOT NULL`, and `*` projection expansion
-- **Meta Commands**: `.tables` (lists tables & live row counts)
+- **Queries**: `SELECT [DISTINCT] expr, ... FROM tbl [INNER JOIN tbl2 ON cond] [WHERE cond] [ORDER BY expr [ASC|DESC], ...] [LIMIT n [OFFSET m]]` with arithmetic (`+`, `-`, `*`, `/`), comparisons, `AND`/`OR`/`NOT`, `IS NULL`/`IS NOT NULL`, `IN`, `BETWEEN`, and `*` projection expansion
+- **Aggregates & Grouping**: `COUNT(*)`, `COUNT(col)`, `SUM(col)`, `AVG(col)`, `MIN(col)`, `MAX(col)`, `AS` aliases, `GROUP BY col`, and `ORDER BY` by alias, column, or 1-based ordinal (with `LIMIT`/`OFFSET`)
+- **Meta Commands**: `.tables` (lists tables & live row counts), `.schema` (prints `CREATE TABLE` DDL for all tables)
 - **Output Formats**: `--table` (default), `--csv` (RFC-4180 quoting), `--json` (JSON array of row arrays)
 - **Disk Persistence**: `--db path.h0sql` replays saved DDL/DML on startup and journals every mutating statement across restarts
 - **Input Modes**: `-c "SQL"`, `script.sql` file, or `stdin`

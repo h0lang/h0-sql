@@ -28,6 +28,60 @@
 # .tables meta command: print table names and row counts
 1-sql_meta_tables'a b\B8a0 Wb( c\!b64 d\!\B8c16\B8c8 e/\B8c48*\B8c24	24 Y:wr	d Y:wr	\b" (" fM24 g:fn	fe Y:wr	Vf0g Y:wr	\b" rows)\n" b\B8c0 ) Y:fl 0
 
-# Extended dispatcher: SELECT, CREATE, INSERT, UPDATE, DELETE, DROP
+# .schema meta command: print CREATE TABLE DDL for every table
+1-sql_meta_schema'a b\B8a0 Wb( c\!b64 d\!\B8c16\B8c8 e\B8c24 Y:wr	\b"CREATE TABLE " Y:wr	d Y:wr	\b" (" f\!+b64*e24 @e( ?g Y:wr	\b", " h*g24 i\!\B8fh\B8f+h8 j\B8f+h16 Y:wr	i ?Ej1 Y:wr	\b" INT" ?Ej2 Y:wr	\b" REAL" ?Ej3 Y:wr	\b" TEXT" ?!j Y:wr	\b" BLOB" ) Y:wr	\b");\n" b\B8c0 ) Y:fl 0
+
+# Parse unsigned integer token at byte offset c in token view b (source a), or Max on error.
+3-sql_tok_u64'ab d\B8b+c8 e\B8b+c16 ?!e.수 f0 @e( hBa+dg ?O<h48>h57.수 ?>f184467440737095516.수 i*f10 j-h48 ?<+iji.수 f+ij ) f
+
+# Advance byte offset b across one serialized row of c columns in binary buffer a.
+3-sql_row_skip'a @c( ?GbZa.Za eBab +b1 ?OEe1Ee2 +b8 ?Ee3( ?G+b4Za.Za f\B4ab +b+4f ) ) b
+
+# Apply LIMIT b OFFSET c in-place to binary result buffer in ctx a.
+3-sql_apply_limit"a d\B8a16 ?<d9.0 e\!\B8a0d f\B4e1 g\B4e5 ?O!bGcg( \Q4e5	0 \Q8a16	9 .0 ) h-gc ?>hb hb i9 @c( i:sql_row_skip	eif ) ji @h( j:sql_row_skip	ejf ) ?>i9 ,eij9 \Q4e5h \Q8a16+9-ji 0
+
+# Apply SELECT DISTINCT in-place to binary result buffer in ctx a (exact row-bytes dedup, order-preserving).
+1-sql_apply_distinct"a b\B8a16 ?<b9.0 c\!\B8a0b d\B4c1 e\B4c5 ?Le1.0 f9 g0 h9 @e( j:sql_row_skip	chd k-jh l9 m0 n0 W<ng( o:sql_row_skip	cld ?AE-olk:pb	VcloVchj( m1 ' ) lo +n1 ) ?!m( ?Dfh ,chjf +fk +g1 ) hj ) \Q4c5g \Q8a16f 0
+
+# CREATE TABLE [IF NOT EXISTS] name (...) — validates full schema before no-op. Returns 4 if already exists, 0 if created, 2 on syntax error.
+3-sql_create_ext'ab"c ?AAA:sql_word	ab24\b"table":sql_word	ab48\b"if":sql_word	ab72\b"not":sql_word	ab96\b"exists"( ?<Zb168.2 ?OD\B8b120	1D\B8b144	40.2 d-Zb72 e:m0	d ?!e.수 f\!e48 Y:b2	Vb0	48f g\!+e48-d48 Y:b2	Vb120Zbg h\!ed i:m0	d ?!i( Y:m1	ed .수 ) j\!id k:sql_schema	ahj Y:m1	id ?Ek수( Y:m1	ed .2 ) l\B8b128 m\B8b136 n:sql_table	cVal+lm ?n( Y:m1	ed .4 ) o:sql_create	ahc Y:m1	ed .o ) :sql_create	abc
+
+# Return aggregate kind for token at offset c: 1=COUNT, 3=SUM, 4=AVG, 5=MIN, 6=MAX, 0=none.
+3-sql_agg_kind'ab ?:sql_word	abc\b"count".1 ?:sql_word	abc\b"sum".3 ?:sql_word	abc\b"avg".4 ?:sql_word	abc\b"min".5 ?:sql_word	abc\b"max".6 0
+
+# Check if SELECT tokens [c..d) contain an aggregate function call or GROUP BY.
+4-sql_is_agg'ab W<cd( ?A:sql_agg_kind	abcA<+c24dE\B8b+c24	40.1 ?A:sql_word	abc\b"group"A<+c24d:sql_word	ab+c24\b"by".1 +c24 ) 0
+
+# Find top-level FROM token between c and d, or Max.
+4-sql_find_from_range'ab e0 W<cd( f\B8bc ?Ef40 +e1 ?Ef41( ?!e.수 -e1 ) ?A!e:sql_word	abc\b"from".c +c24 ) 수
+
+# Parse aggregate/column projection list [d..e) for table f into specs c (up to 32 * 24B). Returns count or Max.
+6-sql_parse_agg_specs'ab"c g0 W<de( ?Gg31.수 h:sql_agg_kind	abd ?Ah!A<+d24eE\B8b+d24	40 h0 i0 j수 ?h( +d24 ?OGdeD\B8bd40.수 +d24 ?Gde.수 kAEh1E\B8bd42 ?k +d24 ?!k( ?Eh1 h2 ?D\B8bd1.수 l\B8b+d8 m\B8b+d16 i:sql_column	Val+lmf ?Ei수.수 +d24 ) ?OGdeD\B8bd41.수 +d24 ) ?!h( ?D\B8bd1.수 k\B8b+d8 l\B8b+d16 i:sql_column	Vak+klf ?Ei수.수 +d24 ) ?A<+d24e:sql_word	abd\b"as"( +d24 ?D\B8bd1.수 jd +d24 ) k*g24 \Q8ckh \Q8c+k8i \Q8c+k16j +g1 ?Ede.g ?D\B8bd44.수 +d24 ?Gde.수 ) ?g.g 수
+
+# Update 64B accumulator b from 24B cell a according to aggregate kind c (0..6). Flags at +24: bit0=is_real, bit1=int_ovf.
+3-sql_agg_step'a"b d\B8b0 ?!c( ?!d( \Q8b0	1 \Q8b32\B8a0 \Q8b40\B8a8 \Q8b48\B8a16 ) .0 ) ?Ec1( \Q8b0+d1 .0 ) e\B8a0 ?!e.0 ?Ec2( \Q8b0+d1 .0 ) ?OEc3Ec4( f\B8a8 ?Ee1( g\B8b8 h+gf ?T&^gh^fh63 \Q8b24|\B8b24	2 \Q8b8h \Q8b16\F+\B8b16\Fif ) ?Ee2( \Q8b24|\B8b24	1 \Q8b16\F+\B8b16f ) ?Ee3( gM24 Y:sql_coerce	ag h\B8g0 i\B8g8 ?Eh1( j\B8b8 k+ji ?T&^jk^ik63 \Q8b24|\B8b24	2 \Q8b8k \Q8b16\F+\B8b16\Fii ) ?Eh2( \Q8b24|\B8b24	1 \Q8b16\F+\B8b16i ) ) \Q8b0+d1 .0 ) ?!d( \Q8b0	1 \Q8b32\B8a0 \Q8b40\B8a8 \Q8b48\B8a16 .0 ) f:sql_compare	aVb32	56 ?OAEc5!fAEc6Ef2( \Q8b32\B8a0 \Q8b40\B8a8 \Q8b48\B8a16 ) \Q8b0+d1 0
+
+# Finalize 64B accumulator a of kind c into 24B output cell b. Returns 1 on integer SUM overflow, else 0.
+3-sql_agg_finalize'a"b d\B8a0 ?!c( ?d( \Q8b0\B8a32 \Q8b8\B8a40 \Q8b16\B8a48 .0 ) \Q8b0	0 \Q8b8	0 \Q8b16	0 .0 ) ?OEc1Ec2( \Q8b0	1 \Q8b8d \Q8b16	0 .0 ) ?!d( \Q8b0	0 \Q8b8	0 \Q8b16	0 .0 ) ?Ec3( e\B8a24 ?&e1( \Q8b0	2 \Q8b8\B8a16 \Q8b16	0 .0 ) ?&e2.1 \Q8b0	1 \Q8b8\B8a8 \Q8b16	0 .0 ) ?Ec4( \Q8b0	2 \Q8b8\F/\B8a16\Fid \Q8b16	0 .0 ) \Q8b0\B8a32 \Q8b8\B8a40 \Q8b16\B8a48 0
+
+# Stable insertion sort of b materialized rows (each c*24B) at raw ptr a by column d, desc=e. Returns 0 or Max on OOM.
+5-sql_sort_mat f*c24 g*d24 h:m0	f ?!h.수 i\!hf j1 W<jb( k\!+a*jff Y:b2	ki lj W>l0( m+a*-l1f n\!+mg24 o:sql_compare	nVig+g24 p\ieEo0Eo2 ?!p' q\!mf r\!+a*lff Y:b2	qr -l1 ) ?Dlj( m\!+a*lff Y:b2	im ) +j1 ) Y:m1	hf 0
+
+# Resolve ORDER BY target at token offset e (1-based int, alias, or col name) against specs c (d count) and table f.
+6-sql_agg_ob_col'abc ?E\B8be2( g:sql_tok_u64	abe ?O!g>gd.수 .-g1 ) ?D\B8be1.수 g\B8b+e8 h\B8b+e16 iVag+gh @d( k*j24 l\B8c+k16 ?Dl수( m\B8b+l8 n\B8b+l16 ?:sql_ident_equal	iVam+mn.j ) ) j:sql_column	if ?Ej수.수 @d( l*k24 ?A!\B8clE\B8c+l8j.k ) 수
+
+# Scan table c with specs a (d cols), where expr e, group col f, writing groups into state b (0:ptr, 8:cap, 16:cnt, 24:stride).
+6-sql_agg_scan'a"b g+24*d64 h64 i:m0	*hg ?!i.수 j0 \Q8b0i \Q8b8h \Q8b16	0 \Q8b24g k\!c64 l\B8k32 m\B8k48 n*\B8k24	24 o0 W<om( p+lo q1 ?e( rM24 Y:sql_eval	ep0r qE:sql_truth	r1 ) ?q( r0 ?Df수( s\!+p*f24	24 t0 W<tj( u\!+i*tg24 ?E:sql_compare	su1( r+t1 ' ) +t1 ) ?!r( ?Gjh( uSh1 v:m0	*ug ?!v( Y:m1	i*hg .수 ) w\!i*hg x\!v*ug Y:b2	wx Y:m1	i*hg iv hu \Q8b0i \Q8b8h ) u\!+i*jg24 Y:b2	su v\!++i*jg24*d64 "v0 +j1 rj ) -r1 ) ?Ef수( ?!j( s\!i24 "s0 t\!+i24*d64 "t0 j1 ) ) s++i*rg24 @d( u*t24 v\B8au w\B8a+u8 x\!+p*w24	24 y\!+s*t64	64 Y:sql_agg_step	xyv ) ) +on ) ?AEf수!j( p\!i24 "p0 q\!+i24*d64 "q0 j1 ) \Q8b16j 0
+
+# Finalize groups from state b (specs a, d cols), sort by e (0..d; d=hidden group key, desc f), emit d cols to ctx c.
+6-sql_agg_emit'ab"c g\B8b0 h\B8b8 i\B8b16 j\B8b24 k**i+d1	24 l:m0	\ikk24 ?!l.수 m0 @i( o+g*nj p**n+d1	24 q\!o24 r\!+l+p*d24	24 Y:b2	qr @d( t*s24 u\B8at v\!++o24*s64	64 w\!+l+p*s24	24 x:sql_agg_finalize	vwu ?x( m2 ' ) ) ?m' ) ?m( Y:m1	l\ikk24 .m ) ?ADe수>i1( n:sql_sort_mat	li+d1ef ?En수( Y:m1	l\ikk24 .수 ) ) n:sql_header	cdi ?!n( @i( p:sql_show_row	c+l**o+d1	24d ?p( n1 ' ) ) ) Y:m1	l\ikk24 ?n.수 0
+
+# Execute aggregate / GROUP BY SELECT: a=sql, b=tokens, c=db, d=fmt_ctx, e=proj_start, f=end_off.
+6-sql_select_agg'ab"cd g:sql_find_from_range	abef ?Eg수.2 ?>+g48f.2 h:sql_lookup_source	abc+g24 ?!h.2 iM768 j:sql_parse_agg_specs	abiegh ?Ej수.2 k+g48 l0 mM128 \Q8m0h \Q8m8	0 ?A<kf:sql_word	abk\b"where"( +k24 n:sql_source_columns	h o++*Zb5ZaSn5 p:sql_workspace	c56o ?!p.수 \Q8m24p \Q8m40o \Q8m16k l:sql_expr	abm1 ?!l.2 k\B8m16 ) n수 ?A<+k48fA:sql_word	abk\b"group":sql_word	ab+k24\b"by"( +k48 ?D\B8bk1.2 o\B8b+k8 p\B8b+k16 n:sql_column	Vao+oph ?En수.2 +k24 ) o수 p0 ?A<+k48fA:sql_word	abk\b"order":sql_word	ab+k24\b"by"( +k48 o:sql_agg_ob_col	abijkh ?AAEo수Dn수E\B8bk1( q\B8b+k8 r\B8b+k16 s:sql_column	Vaq+qrh ?Esn oj ) ?Eo수.2 +k24 ?A<kf:sql_word	abk\b"desc"( p1 +k24 ) ?A<kf:sql_word	abk\b"asc" +k24 ) ?Dkf.2 qM32 r:sql_agg_scan	iqhjln ?Er수.수 s:sql_agg_emit	iqdjop Y:m1	\B8q0*\B8q8\B8q24 s
+
+# Extended SELECT wrapper: supports DISTINCT, aggregates + GROUP BY, and LIMIT n [OFFSET m].
+4-sql_select_ext'ab"cd e0 WA<eZbA\B8beD\B8be59 +e24 f0 ?A<24e:sql_word	ab24\b"distinct" f1 g0 h0 i0 je ?AGe96A:sql_word	ab-e96\b"limit":sql_word	ab-e48\b"offset"( ?OD\B8b-e72	2D\B8b-e24	2.2 h:sql_tok_u64	ab-e72 i:sql_tok_u64	ab-e24 ?OEh수Ei수.2 g1 j-e96 ) ?A!gAGe48:sql_word	ab-e48\b"limit"( ?D\B8b-e24	2.2 h:sql_tok_u64	ab-e24 ?Eh수.2 g1 j-e48 ) k\if48	24 ?:sql_is_agg	abkj( l:sql_select_agg	abcdkj ?!l( ?f Y:sql_apply_distinct	d ?g Y:sql_apply_limit	dhi ) .l ) ?A!f!g.:sql_select	abcd l+24-j\if24	0 m:m0	l ?!m.수 n\!m24 Y:b2	Vb0	24n ?<kj( o\!+m24-l48 Y:b2	Vbkjo ) o\!ml \Q8o-l24	0 \Q8o-l16Za \Q8o-l8	0 p:sql_select	aocd Y:m1	ml ?!p( ?f Y:sql_apply_distinct	d ?g Y:sql_apply_limit	dhi ) p
+
+# Extended dispatcher: SELECT (with DISTINCT/LIMIT/aggregates), CREATE [IF NOT EXISTS], INSERT, UPDATE, DELETE, DROP
 # Returns: 0=ok, 1=select_ok (caller renders), 2=syntax/semantic error, 3=mutated_ok (caller logs to journal)
-4-sql_dispatch_ext'ab"cd ?:sql_word	ab0\b"select"( e:sql_select	abcd ?Ee2.2 ?e.수 .1 ) ?:sql_word	ab0\b"create"( e:sql_create	abc ?e.e .3 ) ?:sql_word	ab0\b"insert"( e:sql_insert	abc ?e.e .3 ) ?:sql_word	ab0\b"update"( e:sql_update	abc ?e.e .3 ) ?:sql_word	ab0\b"delete"( e:sql_delete	abc ?e.e .3 ) ?:sql_word	ab0\b"drop"( e:sql_drop	abc ?e.e .3 ) 2
+4-sql_dispatch_ext'ab"cd ?:sql_word	ab0\b"select"( e:sql_select_ext	abcd ?Ee2.2 ?e.수 .1 ) ?:sql_word	ab0\b"create"( e:sql_create_ext	abc ?Ee4.0 ?e.e .3 ) ?:sql_word	ab0\b"insert"( e:sql_insert	abc ?e.e .3 ) ?:sql_word	ab0\b"update"( e:sql_update	abc ?e.e .3 ) ?:sql_word	ab0\b"delete"( e:sql_delete	abc ?e.e .3 ) ?:sql_word	ab0\b"drop"( e:sql_drop	abc ?e.e .3 ) 2
