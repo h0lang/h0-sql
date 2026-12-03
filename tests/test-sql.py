@@ -275,6 +275,20 @@ def main():
     rc_tc, _, _ = run_sql("CREATE TABLE t (a INT); SELECT COUNT(*), FROM t;", via_stdin=True)
     check("Trailing comma in aggregate SELECT rejected", rc_tc != 0, rc_tc)
 
+    # 16. Table named 'limit' and ORDER BY non-projected GROUP BY key
+    rc_lim_tbl, out_lim_tbl, _ = run_sql(
+        "CREATE TABLE limit (a INT); INSERT INTO limit VALUES (7); SELECT a FROM limit;",
+        "--json", via_stdin=True,
+    )
+    check("Table named limit works", rc_lim_tbl == 0 and json.loads(out_lim_tbl) == [[7]], (rc_lim_tbl, out_lim_tbl))
+
+    rc_ob_gb, out_ob_gb, _ = run_sql(
+        "CREATE TABLE emp (dept TEXT, sal INT); INSERT INTO emp VALUES ('ops', 10), ('ai', 20), ('ops', 30), ('eng', 40); "
+        "SELECT COUNT(*) FROM emp GROUP BY dept ORDER BY dept ASC;",
+        "--json", via_stdin=True,
+    )
+    check("ORDER BY non-projected GROUP BY key", rc_ob_gb == 0 and json.loads(out_ob_gb) == [[1], [1], [2]], (rc_ob_gb, out_ob_gb))
+
     print(f"ALL {passed} NATIVE H0-SQL TESTS PASSED (including sqlite3 equivalence & disk persistence)!")
 
 
