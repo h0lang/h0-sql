@@ -234,6 +234,47 @@ def main():
     rc_bad2, _, _ = run_sql("CREATE TABLE t (a INT); SELECT a, COUNT(*) FROM t GROUP BY missing;", via_stdin=True)
     check("Invalid GROUP BY col rejected", rc_bad2 != 0, rc_bad2)
 
+    # 15. Edge-case regression tests (SUM overflow, malformed IF NOT EXISTS, keyword-named cols, trailing comma)
+    rc_ovf1, _, _ = run_sql(
+        "CREATE TABLE big (x INT); INSERT INTO big VALUES (9223372036854775807), (1); SELECT SUM(x) FROM big;",
+        "--json", via_stdin=True,
+    )
+    check("Integer SUM positive overflow rejected", rc_ovf1 != 0, rc_ovf1)
+    rc_ovf2, _, _ = run_sql(
+        "CREATE TABLE big (x INT); INSERT INTO big VALUES (-9223372036854775807), (-2); SELECT SUM(x) FROM big;",
+        "--json", via_stdin=True,
+    )
+    check("Integer SUM negative overflow rejected", rc_ovf2 != 0, rc_ovf2)
+
+    # Malformed CREATE TABLE IF NOT EXISTS rejected even when table exists, and not journaled
+    db_path2 = os.path.join(tempfile.gettempdir(), f"h0-sql-ine-{os.getpid()}.h0sql")
+    try:
+        if os.path.exists(db_path2):
+            os.remove(db_path2)
+        rc_ok, _, _ = run_sql("CREATE TABLE t (a INT); CREATE TABLE IF NOT EXISTS t (a INT);", "--db", db_path2)
+        check("Valid IF NOT EXISTS succeeds", rc_ok == 0, rc_ok)
+        rc_bad_ine, _, _ = run_sql("CREATE TABLE IF NOT EXISTS t;", "--db", db_path2)
+        check("Malformed IF NOT EXISTS rejected", rc_bad_ine != 0, rc_bad_ine)
+        rc_replay, _, _ = run_sql("SELECT COUNT(*) FROM t;", "--db", db_path2, "--json")
+        check("Journal remains clean after malformed IF NOT EXISTS", rc_replay == 0, rc_replay)
+    finally:
+        if os.path.exists(db_path2):
+            os.remove(db_path2)
+
+    # Bare column named sum/count works alongside aggregate functions
+    q_kw = """
+    CREATE TABLE kw (sum INT, count INT);
+    INSERT INTO kw VALUES (10, 1), (10, 2), (20, 3);
+    SELECT sum, COUNT(*), SUM(count) FROM kw GROUP BY sum ORDER BY sum ASC;
+    """
+    rc_kw, out_kw, _ = run_sql(q_kw, "--json", via_stdin=True)
+    check("Keyword-named column in aggregate query rc", rc_kw == 0, (rc_kw, out_kw))
+    check("Keyword-named column in aggregate query rows", json.loads(out_kw) == [[10, 2, 3], [20, 1, 3]], out_kw)
+
+    # Trailing comma in projection list rejected
+    rc_tc, _, _ = run_sql("CREATE TABLE t (a INT); SELECT COUNT(*), FROM t;", via_stdin=True)
+    check("Trailing comma in aggregate SELECT rejected", rc_tc != 0, rc_tc)
+
     print(f"ALL {passed} NATIVE H0-SQL TESTS PASSED (including sqlite3 equivalence & disk persistence)!")
 
 
