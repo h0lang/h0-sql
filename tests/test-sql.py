@@ -289,6 +289,17 @@ def main():
     )
     check("ORDER BY non-projected GROUP BY key", rc_ob_gb == 0 and json.loads(out_ob_gb) == [[1], [1], [2]], (rc_ob_gb, out_ob_gb))
 
+    # 17. Column named 'limit' with ORDER BY limit DESC / ASC / DESC LIMIT 1
+    q_lim_col = "CREATE TABLE tl (limit INT); INSERT INTO tl VALUES (3), (1), (2); SELECT limit FROM tl ORDER BY limit DESC;"
+    rc_lc1, out_lc1, _ = run_sql(q_lim_col, "--json", via_stdin=True)
+    check("ORDER BY limit DESC works", rc_lc1 == 0 and json.loads(out_lc1) == [[3], [2], [1]], (rc_lc1, out_lc1))
+    q_lim_col2 = "CREATE TABLE tl (limit INT); INSERT INTO tl VALUES (3), (1), (2); SELECT limit FROM tl ORDER BY limit ASC;"
+    rc_lc2, out_lc2, _ = run_sql(q_lim_col2, "--json", via_stdin=True)
+    check("ORDER BY limit ASC works", rc_lc2 == 0 and json.loads(out_lc2) == [[1], [2], [3]], (rc_lc2, out_lc2))
+    q_lim_col3 = "CREATE TABLE tl (limit INT); INSERT INTO tl VALUES (3), (1), (2); SELECT limit FROM tl ORDER BY limit DESC LIMIT 2;"
+    rc_lc3, out_lc3, _ = run_sql(q_lim_col3, "--json", via_stdin=True)
+    check("ORDER BY limit DESC LIMIT 2 works", rc_lc3 == 0 and json.loads(out_lc3) == [[3], [2]], (rc_lc3, out_lc3))
+
     print(f"ALL {passed} NATIVE H0-SQL TESTS PASSED (including sqlite3 equivalence & disk persistence)!")
 
 
